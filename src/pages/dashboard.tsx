@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+  ArrowRight,
+  CircleDollarSign,
+  Clock,
+  ListFilter,
+  Rows3,
+  Sigma,
+  TriangleAlert,
+} from "lucide-react"
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+} from "recharts"
+import { DateRangePicker } from "@/components/date-range-picker"
+import { DepositTable } from "@/components/deposit-table"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import {
   ChartContainer,
   ChartTooltip,
@@ -20,10 +31,11 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import { errorMessage } from "@/lib/api"
-import { timeAgo, won } from "@/lib/format"
+import { won } from "@/lib/format"
 import {
   dateParamLabel,
   daysAgoParam,
+  formatDateParam,
   getRemittanceMetric,
   listRemittances,
   sortByLatest,
@@ -31,9 +43,27 @@ import {
   type Remittance,
 } from "@/lib/remittances"
 
-const chartConfig = {
-  total: { label: "입금액", color: "var(--primary)" },
+const barConfig = {
+  confirmed: { label: "확인", color: "#2563eb" },
+  pending: { label: "대기", color: "#bfdbfe" },
 } satisfies ChartConfig
+
+const lineConfig = {
+  cumulative: { label: "누적", color: "#2563eb" },
+  total: { label: "당일", color: "#93c5fd" },
+} satisfies ChartConfig
+
+const MAX_DAYS = 31
+
+const cardClass =
+  "gap-0 rounded-2xl px-5 py-5 shadow-none ring-slate-200 transition-shadow hover:shadow-lg"
+const axisTick = { fontSize: 11, fill: "#94a3b8" }
+
+function formatAxis(v: unknown) {
+  if (typeof v !== "number") return String(v)
+  if (v >= 10000) return `${Math.round(v / 10000)}만`
+  return String(v)
+}
 
 interface DashboardState {
   loading: boolean
@@ -42,7 +72,14 @@ interface DashboardState {
   totalCount: number
   pendingAmount: number
   pendingCount: number
-  daily: { date: string; total: number; count: number }[]
+  daily: {
+    date: string
+    total: number
+    count: number
+    confirmed: number
+    pending: number
+    cumulative: number
+  }[]
   recent: Remittance[]
 }
 
@@ -51,6 +88,9 @@ function emptyDaily() {
     date: dateParamLabel(daysAgoParam(6 - index)),
     total: 0,
     count: 0,
+    confirmed: 0,
+    pending: 0,
+    cumulative: 0,
   }))
 }
 
@@ -84,29 +124,61 @@ async function loadRecent() {
 
 export default function Dashboard() {
   const [state, setState] = useState<DashboardState>(initialiseState)
-  const [weekOffset, setWeekOffset] = useState(0)
+  const [range, setRange] = useState(() => ({
+    from: daysAgoParam(6),
+    to: daysAgoParam(0),
+  }))
+  const [pendingOnly, setPendingOnly] = useState(false)
 
-  const weekDays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, index) =>
-        daysAgoParam(weekOffset * 7 + (6 - index)),
-      ),
-    [weekOffset],
-  )
-  const rangeLabel = `${dateParamLabel(weekDays[0])} ~ ${dateParamLabel(weekDays[6])}`
+  const days = useMemo(() => {
+    const [fy, fm, fd] = range.from.split("-").map(Number)
+    const [ty, tm, td] = range.to.split("-").map(Number)
+    const start = new Date(fy, fm - 1, fd)
+    const end = new Date(ty, tm - 1, td)
+    const list: string[] = []
+    for (
+      const day = new Date(start);
+      day <= end && list.length < MAX_DAYS;
+      day.setDate(day.getDate() + 1)
+    ) {
+      list.push(formatDateParam(day))
+    }
+    return list
+  }, [range])
+
+  const handleRangeChange = (from: string, to: string) => {
+    const [ty, tm, td] = to.split("-").map(Number)
+    const [fy, fm, fd] = from.split("-").map(Number)
+    const end = new Date(ty, tm - 1, td)
+    const earliest = new Date(end)
+    earliest.setDate(earliest.getDate() - (MAX_DAYS - 1))
+    const start = new Date(fy, fm - 1, fd)
+    setRange({
+      from: formatDateParam(start < earliest ? earliest : start),
+      to,
+    })
+  }
 
   useEffect(() => {
     let cancelled = false
-    const days = weekDays
 
     const load = async () => {
       try {
-        const [total, pending, daily, recent] = await Promise.all([
+        const [total, pending, daily, dailyPending, recent] = await Promise.all([
           getRemittanceMetric({}),
           getRemittanceMetric({ isChecked: false }),
           Promise.all(
             days.map((day) =>
               getRemittanceMetric({ startDate: day, endDate: day }),
+            ),
+          ),
+          Promise.all(
+            days.map((day) =>
+              getRemittanceMetric({
+                startDate: day,
+                endDate: day,
+                isChecked: false,
+              }),
             ),
           ),
           loadRecent(),
@@ -124,6 +196,12 @@ export default function Dashboard() {
             date: dateParamLabel(day),
             total: daily[index].totalAmount,
             count: daily[index].totalCount,
+            pending: dailyPending[index].totalAmount,
+            confirmed:
+              daily[index].totalAmount - dailyPending[index].totalAmount,
+            cumulative: daily
+              .slice(0, index + 1)
+              .reduce((sum, item) => sum + item.totalAmount, 0),
           })),
           recent,
         })
@@ -143,191 +221,276 @@ export default function Dashboard() {
       cancelled = true
       window.clearInterval(interval)
     }
-  }, [weekDays])
+  }, [days])
 
   const { rows } = useRemittanceRows(state.recent)
-  const recentRows = useMemo(() => sortByLatest(rows).slice(0, 6), [rows])
+  const recentRows = useMemo(() => {
+    return sortByLatest(rows)
+      .filter((row) => !pendingOnly || !row.checked)
+      .slice(0, 6)
+  }, [rows, pendingOnly])
   const average =
     state.totalCount > 0 ? Math.round(state.totalAmount / state.totalCount) : 0
-  const weekTotal = state.daily.reduce((sum, day) => sum + day.total, 0)
+  const periodAmount = state.daily.reduce((sum, d) => sum + d.total, 0)
+  const periodCount = state.daily.reduce((sum, d) => sum + d.count, 0)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.045em] md:text-[34px]">
-            입금 현황
-          </h1>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[13px] font-semibold whitespace-nowrap text-slate-500">
+            조회 기간
+          </span>
+          <DateRangePicker
+            from={range.from}
+            to={range.to}
+            onChange={handleRangeChange}
+            allowAll={false}
+            className="w-[270px] rounded-xl"
+          />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setPendingOnly((value) => !value)}
+          aria-pressed={pendingOnly}
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold ${
+            pendingOnly
+              ? "border-blue-600 bg-blue-50 text-blue-600"
+              : "border-slate-200 bg-white text-slate-900"
+          }`}
+        >
+          <ListFilter className="size-4" />
+          {pendingOnly ? "대기만" : "필터"}
+        </button>
       </div>
 
       {state.error && (
         <Alert variant="destructive">
           <TriangleAlert />
-          <AlertTitle>입금 현황을 불러오지 못했습니다</AlertTitle>
+          <AlertTitle>데이터를 불러오지 못했습니다</AlertTitle>
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-3xl bg-primary p-5 text-primary-foreground">
-          <p className="text-xs text-primary-foreground/65">누적 입금액</p>
-          <p className="mt-3 text-[22px] font-semibold tracking-[-0.04em] tabular-nums md:text-[26px]">
-            {state.loading ? "…" : won(state.totalAmount)}
-          </p>
-          <p className="mt-1 text-[11px] text-primary-foreground/55">
-            전체 기간
-          </p>
-        </div>
-        <div className="rounded-3xl bg-card p-5 ring-1 ring-border/80">
-          <p className="text-xs text-muted-foreground">누적 건수</p>
-          <p className="mt-3 text-[22px] font-semibold tracking-[-0.04em] tabular-nums md:text-[26px]">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className={`${cardClass} bg-blue-600 text-white ring-0`}>
+          <div className="mb-5 flex items-center justify-between">
+            <span className="grid size-9 place-items-center rounded-[10px] bg-white/20">
+              <CircleDollarSign className="size-[17px]" />
+            </span>
+            <span className="rounded-lg bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">
+              {state.loading ? "—" : `기간 ${won(periodAmount)}`}
+            </span>
+          </div>
+          <div className="mb-1 text-[13px] text-white/80">총 입금액</div>
+          <div className="text-2xl font-bold tabular-nums">
+            {state.loading ? "—" : won(state.totalAmount)}
+          </div>
+        </Card>
+
+        <Card className={cardClass}>
+          <div className="mb-5 flex items-center justify-between">
+            <span className="grid size-9 place-items-center rounded-[10px] bg-blue-50 text-blue-600">
+              <Rows3 className="size-[17px]" />
+            </span>
+            <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600 tabular-nums">
+              {state.loading ? "—" : `기간 ${periodCount.toLocaleString("ko-KR")}건`}
+            </span>
+          </div>
+          <div className="mb-1 text-[13px] text-slate-500">입금 건수</div>
+          <div className="text-2xl font-bold tabular-nums">
             {state.loading
-              ? "…"
+              ? "—"
               : `${state.totalCount.toLocaleString("ko-KR")}건`}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">전체 기간</p>
-        </div>
-        <div className="rounded-3xl bg-card p-5 ring-1 ring-border/80">
-          <p className="text-xs text-muted-foreground">확인 대기</p>
-          <p className="mt-3 text-[22px] font-semibold tracking-[-0.04em] tabular-nums md:text-[26px]">
-            {state.loading ? "…" : won(state.pendingAmount)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {state.loading
-              ? "집계 중"
-              : `${state.pendingCount.toLocaleString("ko-KR")}건`}
-          </p>
-        </div>
-        <div className="rounded-3xl bg-card p-5 ring-1 ring-border/80">
-          <p className="text-xs text-muted-foreground">건당 평균</p>
-          <p className="mt-3 text-[22px] font-semibold tracking-[-0.04em] tabular-nums md:text-[26px]">
-            {state.loading ? "…" : won(average)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">누적 기준</p>
-        </div>
+          </div>
+        </Card>
+
+        <Card className={cardClass}>
+          <div className="mb-5 flex items-center justify-between">
+            <span className="grid size-9 place-items-center rounded-[10px] bg-amber-50 text-amber-700">
+              <Clock className="size-[17px]" />
+            </span>
+            <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 tabular-nums">
+              {state.loading
+                ? "—"
+                : `${state.pendingCount.toLocaleString("ko-KR")}건`}
+            </span>
+          </div>
+          <div className="mb-1 text-[13px] text-slate-500">확인 대기</div>
+          <div className="text-2xl font-bold tabular-nums">
+            {state.loading ? "—" : won(state.pendingAmount)}
+          </div>
+        </Card>
+
+        <Card className={cardClass}>
+          <div className="mb-5 flex items-center justify-between">
+            <span className="grid size-9 place-items-center rounded-[10px] bg-slate-100 text-slate-600">
+              <Sigma className="size-[17px]" />
+            </span>
+          </div>
+          <div className="mb-1 text-[13px] text-slate-500">평균 입금액</div>
+          <div className="text-2xl font-bold tabular-nums">
+            {state.loading ? "—" : won(average)}
+          </div>
+        </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader>
-            <CardTitle>일별 입금액</CardTitle>
-            <CardDescription>
-              {rangeLabel} (7일 합계 {won(weekTotal)})
-            </CardDescription>
-            <CardAction className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setWeekOffset((offset) => offset + 1)}
-              >
-                <ChevronLeft className="size-3.5" />
-                이전 7일
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setWeekOffset((offset) => Math.max(0, offset - 1))
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className={cardClass}>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold">{days.length}일 입금액</h2>
+            <div className="flex gap-3.5 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="size-[7px] rounded-full bg-blue-600" />
+                확인
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-[7px] rounded-full bg-blue-200" />
+                대기
+              </span>
+            </div>
+          </div>
+          <ChartContainer config={barConfig} className="aspect-auto h-48 w-full">
+            <BarChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#f1f5f9" />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                tick={axisTick}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                tick={axisTick}
+                tickFormatter={formatAxis}
+              />
+              <ChartTooltip
+                cursor={{ fill: "#f8fafc" }}
+                content={
+                  <ChartTooltipContent
+                    formatter={(value, name) => (
+                      <span className="flex w-full justify-between gap-4">
+                        <span className="text-muted-foreground">
+                          {name === "confirmed" ? "확인" : "대기"}
+                        </span>
+                        <span className="font-medium tabular-nums">
+                          {won(Number(value))}
+                        </span>
+                      </span>
+                    )}
+                  />
                 }
-                disabled={weekOffset === 0}
-              >
-                다음 7일
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
-              <BarChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={44}
-                  tickFormatter={(v) =>
-                    typeof v === "number" && v >= 10000
-                      ? `${Math.round(v / 10000)}만`
-                      : v
-                  }
-                />
-                <ChartTooltip
-                  cursor={{ fill: "var(--muted)" }}
-                  content={
-                    <ChartTooltipContent
-                      formatter={(value) => won(Number(value))}
-                    />
-                  }
-                />
-                <Bar
-                  dataKey="total"
-                  fill="var(--color-total)"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={40}
-                />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
+              />
+              <Bar
+                dataKey="confirmed"
+                fill="var(--color-confirmed)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={22}
+              />
+              <Bar
+                dataKey="pending"
+                fill="var(--color-pending)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={22}
+              />
+            </BarChart>
+          </ChartContainer>
         </Card>
 
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>최근 입금</CardTitle>
-            <CardAction>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/app/transactions">전체 내역</Link>
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {state.loading && state.recent.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-                입금 내역을 불러오는 중입니다.
-              </div>
-            ) : recentRows.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-                최근 입금이 없습니다.
-              </div>
-            ) : (
-              <div className="divide-y divide-border/70 px-6">
-                {recentRows.map((deposit) => (
-                  <div
-                    key={deposit.uuid}
-                    className="flex items-center gap-3 py-3.5"
-                  >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[11px] font-semibold text-muted-foreground">
-                      {deposit.name.slice(0, 1)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-mono text-[13px] font-medium">
-                        {deposit.name}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {deposit.at === null ? "시각 없음" : timeAgo(deposit.at)}
-                      </p>
-                    </div>
-                    <span className="font-mono text-[13px] font-medium tabular-nums">
-                      {won(deposit.amount)}
-                    </span>
-                    <Badge
-                      variant={deposit.checked ? "success" : "outline"}
-                      className="h-5 px-2 text-[10px]"
-                    >
-                      {deposit.checked ? "확인" : "대기"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
+        <Card className={cardClass}>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold">입금 추이</h2>
+            <div className="flex gap-3.5 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="size-[7px] rounded-full bg-blue-600" />
+                누적
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-[7px] rounded-full bg-blue-300" />
+                당일
+              </span>
+            </div>
+          </div>
+          <ChartContainer config={lineConfig} className="aspect-auto h-48 w-full">
+            <LineChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#f1f5f9" />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                tick={axisTick}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                tick={axisTick}
+                tickFormatter={formatAxis}
+              />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    formatter={(value, name) => (
+                      <span className="flex w-full justify-between gap-4">
+                        <span className="text-muted-foreground">
+                          {name === "cumulative" ? "누적" : "당일"}
+                        </span>
+                        <span className="font-medium tabular-nums">
+                          {won(Number(value))}
+                        </span>
+                      </span>
+                    )}
+                  />
+                }
+              />
+              <Line
+                type="monotone"
+                dataKey="cumulative"
+                stroke="var(--color-cumulative)"
+                strokeWidth={2.5}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="total"
+                stroke="var(--color-total)"
+                strokeWidth={2.5}
+                dot={false}
+              />
+            </LineChart>
+          </ChartContainer>
         </Card>
       </div>
+
+      <Card className={`${cardClass} px-0`}>
+        <div className="mb-3 flex items-center justify-between px-5">
+          <h2 className="text-[15px] font-bold">최근 입금 내역</h2>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="gap-1.5 font-normal">
+              <span className="size-1.5 animate-pulse rounded-full bg-blue-600" />
+              실시간
+            </Badge>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/app/transactions">
+                전체 보기
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+        {state.loading && state.recent.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+            입금 내역을 불러오는 중…
+          </div>
+        ) : (
+          <DepositTable deposits={recentRows} time="relative" />
+        )}
+      </Card>
     </div>
   )
 }
