@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useState, type ChangeEvent, type FormEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,9 @@ import { Label } from "@/components/ui/label"
 import { login, signup } from "@/lib/auth"
 
 export type AuthMode = "login" | "signup"
+
+const USERNAME_INPUT = /^[A-Za-z0-9]*$/
+const PASSWORD_INPUT = /^[A-Za-z0-9!@#$%^&*]*$/
 
 interface AuthModalProps {
   mode: AuthMode | null
@@ -36,6 +39,13 @@ function AuthForm({
   const [confirm, setConfirm] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const allowOnly =
+    (pattern: RegExp, setValue: (value: string) => void) =>
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target
+      if (pattern.test(value)) setValue(value)
+    }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -87,7 +97,7 @@ function AuthForm({
             autoComplete="username"
             spellCheck={false}
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={allowOnly(USERNAME_INPUT, setUsername)}
             disabled={submitting}
             required
           />
@@ -99,7 +109,7 @@ function AuthForm({
             type="password"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={allowOnly(PASSWORD_INPUT, setPassword)}
             disabled={submitting}
             required
           />
@@ -112,12 +122,15 @@ function AuthForm({
               type="password"
               autoComplete="new-password"
               value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
+              onChange={allowOnly(PASSWORD_INPUT, setConfirm)}
               disabled={submitting}
               required
             />
           </div>
         )}
+        <p className="text-xs text-muted-foreground">
+          아이디는 영문·숫자만, 비밀번호는 특수문자(! @ # $ % ^ &amp; *)도 쓸 수 있습니다.
+        </p>
         {error && (
           <p className="rounded-2xl bg-destructive/8 px-3.5 py-2.5 text-[13px] text-destructive">
             {error}
