@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from "react"
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -15,8 +15,14 @@ import { login, signup } from "@/features/auth/api"
 
 export type AuthMode = "login" | "signup"
 
-const USERNAME_INPUT = /^[A-Za-z0-9]*$/
-const PASSWORD_INPUT = /^[A-Za-z0-9!@#$%^&*]*$/
+const USERNAME_REGX = /^[A-Za-z0-9]*$/
+const PASSWORD_REGX = /^[A-Za-z0-9!@#$%^&*]*$/
+
+const INPUT_REGX = {
+  username: USERNAME_REGX,
+  password: PASSWORD_REGX,
+  passwordCheck: PASSWORD_REGX,
+}
 
 interface AuthModalProps {
   mode: AuthMode | null
@@ -24,44 +30,50 @@ interface AuthModalProps {
   onClose: () => void
 }
 
-function AuthForm({
-  mode,
-  onModeChange,
-  onClose,
-}: {
+interface AuthFormProps {
   mode: AuthMode
   onModeChange: (mode: AuthMode) => void
   onClose: () => void
-}) {
+}
+
+const AuthForm: React.FC<AuthFormProps> = ({ mode, onModeChange, onClose }) => {
   const navigate = useNavigate()
-  const [username, setUsername] = useState("")
-  const [password, setPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
+
+  const [form, setForm] = useState({
+    username: "",
+    password: "",
+    passwordCheck: "",
+  })
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const allowOnly =
-    (pattern: RegExp, setValue: (value: string) => void) =>
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const { value } = event.target
-      if (pattern.test(value)) setValue(value)
+  const isSignup = mode === "signup"
+
+  const handleChange =
+    (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      const { value } = e.target
+
+      if (!INPUT_REGX[key].test(value)) return
+
+      setForm((prev) => ({ ...prev, [key]: value }))
     }
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault()
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+
     if (submitting) return
+
     setError(null)
 
-    if (mode === "signup" && password !== confirm) {
+    if (isSignup && form.password !== form.passwordCheck) {
       setError("비밀번호가 일치하지 않습니다.")
       return
     }
 
     setSubmitting(true)
-    const result =
-      mode === "login"
-        ? await login(username, password)
-        : await signup(username, password)
+
+    const submit = isSignup ? signup : login
+    const result = await submit(form.username, form.password)
 
     if (!result.ok) {
       setError(result.error)
@@ -69,26 +81,57 @@ function AuthForm({
       return
     }
 
-    toast.success(
-      mode === "signup" ? "회원가입이 완료되었습니다" : "로그인되었습니다",
-    )
+    toast.success(isSignup ? "회원가입이 완료되었습니다" : "로그인되었습니다")
     onClose()
     navigate("/app")
     setSubmitting(false)
   }
 
+  const renderHeader = () => (
+    <DialogHeader>
+      <DialogTitle className="text-[28px] leading-[1.08] font-medium tracking-[-0.045em]">
+        {isSignup ? "계정을 만들어 시작하세요." : "다시 만나서 반가워요."}
+      </DialogTitle>
+      <DialogDescription>
+        {isSignup
+          ? "API 키를 발급하고 Android 앱을 연결하면 바로 입금 확인을 테스트할 수 있습니다."
+          : "로그인하고 입금 현황과 API 키를 관리하세요."}
+      </DialogDescription>
+    </DialogHeader>
+  )
+
+  const renderModeSwitch = () => (
+    <div className="rounded-2xl bg-background px-4 py-3 text-center text-[13px] text-muted-foreground">
+      {isSignup ? (
+        <>
+          이미 계정이 있나요?{" "}
+          <button
+            type="button"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+            onClick={() => onModeChange("login")}
+          >
+            로그인
+          </button>
+        </>
+      ) : (
+        <>
+          계정이 없나요?{" "}
+          <button
+            type="button"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+            onClick={() => onModeChange("signup")}
+          >
+            회원가입
+          </button>
+        </>
+      )}
+    </div>
+  )
+
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-[28px] leading-[1.08] font-medium tracking-[-0.045em]">
-          {mode === "signup" ? "계정을 만들어 시작하세요." : "다시 만나서 반가워요."}
-        </DialogTitle>
-        <DialogDescription>
-          {mode === "signup"
-            ? "API 키를 발급하고 Android 앱을 연결하면 바로 입금 확인을 테스트할 수 있습니다."
-            : "로그인하고 입금 현황과 API 키를 관리하세요."}
-        </DialogDescription>
-      </DialogHeader>
+      {renderHeader()}
+
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="auth-username">아이디</Label>
@@ -96,8 +139,8 @@ function AuthForm({
             id="auth-username"
             autoComplete="username"
             spellCheck={false}
-            value={username}
-            onChange={allowOnly(USERNAME_INPUT, setUsername)}
+            value={form.username}
+            onChange={handleChange("username")}
             disabled={submitting}
             required
           />
@@ -107,22 +150,22 @@ function AuthForm({
           <Input
             id="auth-password"
             type="password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            value={password}
-            onChange={allowOnly(PASSWORD_INPUT, setPassword)}
+            autoComplete={isSignup ? "new-password" : "current-password"}
+            value={form.password}
+            onChange={handleChange("password")}
             disabled={submitting}
             required
           />
         </div>
-        {mode === "signup" && (
+        {isSignup && (
           <div className="space-y-2">
             <Label htmlFor="auth-confirm">비밀번호 확인</Label>
             <Input
               id="auth-confirm"
               type="password"
               autoComplete="new-password"
-              value={confirm}
-              onChange={allowOnly(PASSWORD_INPUT, setConfirm)}
+              value={form.passwordCheck}
+              onChange={handleChange("passwordCheck")}
               disabled={submitting}
               required
             />
@@ -144,41 +187,22 @@ function AuthForm({
         >
           {submitting
             ? "처리 중…"
-            : mode === "signup"
+            : isSignup
               ? "가입하기"
               : "로그인"}
         </Button>
       </form>
-      <div className="rounded-2xl bg-background px-4 py-3 text-center text-[13px] text-muted-foreground">
-        {mode === "signup" ? (
-          <>
-            이미 계정이 있나요?{" "}
-            <button
-              type="button"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-              onClick={() => onModeChange("login")}
-            >
-              로그인
-            </button>
-          </>
-        ) : (
-          <>
-            계정이 없나요?{" "}
-            <button
-              type="button"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-              onClick={() => onModeChange("signup")}
-            >
-              회원가입
-            </button>
-          </>
-        )}
-      </div>
+      {renderModeSwitch()}
+
     </>
   )
 }
 
-export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
+export const AuthModal: React.FC<AuthModalProps> = ({
+  mode,
+  onModeChange,
+  onClose,
+}) => {
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-sm">
