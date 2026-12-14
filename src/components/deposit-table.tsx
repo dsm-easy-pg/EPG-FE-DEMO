@@ -15,11 +15,11 @@ interface DepositTableProps {
   time?: "relative" | "absolute"
 }
 
-export function DepositTable({
+export const DepositTable: React.FC<DepositTableProps> = ({
   deposits,
   showId = false,
   time = "absolute",
-}: DepositTableProps) {
+}) => {
   if (deposits.length === 0) {
     return (
       <div className="px-6 py-12 text-center text-sm text-muted-foreground">

@@ -1,6 +1,15 @@
 import { cn } from "cn"
 
-export function Skeleton({ className }: { className?: string }) {
+interface SkeletonProps {
+  className?: string
+}
+
+interface TableSkeletonProps {
+  rows?: number
+  columns?: number
+}
+
+export const Skeleton: React.FC<SkeletonProps> = ({ className }) => {
   return (
     <span
       aria-hidden="true"
@@ -9,7 +18,10 @@ export function Skeleton({ className }: { className?: string }) {
   )
 }
 
-export function TableSkeleton({ rows = 6, columns = 4 }) {
+export const TableSkeleton: React.FC<TableSkeletonProps> = ({
+  rows = 6,
+  columns = 4,
+}) => {
   return (
     <div role="status" aria-label="불러오는 중" className="px-5">
       {Array.from({ length: rows }, (_, row) => (

@@ -1,6 +1,10 @@
 import { cn } from "cn"
 
-export function Brand({ className }: { className?: string }) {
+interface BrandProps {
+  className?: string
+}
+
+export const Brand: React.FC<BrandProps> = ({ className }) => {
   return (
     <span className={cn("flex items-center gap-2", className)}>
       <img

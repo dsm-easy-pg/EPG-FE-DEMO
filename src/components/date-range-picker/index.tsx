@@ -54,21 +54,23 @@ const PRESETS: { label: string; range: () => [Date, Date] | null }[] = [
   { label: "전체 기간", range: () => null },
 ]
 
-function MonthGrid({
-  month,
-  start,
-  end,
-  hover,
-  onPick,
-  onHover,
-}: {
+interface MonthGridProps {
   month: Date
   start: string
   end: string
   hover: string
   onPick: (value: string) => void
   onHover: (value: string) => void
-}) {
+}
+
+const MonthGrid: React.FC<MonthGridProps> = ({
+  month,
+  start,
+  end,
+  hover,
+  onPick,
+  onHover,
+}) => {
   const [todayValue] = useState(() => formatDateParam(new Date()))
   const first = startOfMonth(month)
   const lead = first.getDay()
@@ -150,13 +152,13 @@ function MonthGrid({
   )
 }
 
-export function DateRangePicker({
+export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   from,
   to,
   onChange,
   className,
   allowAll = true,
-}: DateRangePickerProps) {
+}) => {
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(from)
   const [end, setEnd] = useState(to)
@@ -175,7 +177,7 @@ export function DateRangePicker({
     setOpen(next)
   }
 
-  const pick = (value: string) => {
+  const handlePick = (value: string) => {
     if (!start || end) {
       setStart(value)
       setEnd("")
@@ -186,7 +188,7 @@ export function DateRangePicker({
     }
   }
 
-  const applyPreset = (range: [Date, Date] | null) => {
+  const handlePreset = (range: [Date, Date] | null) => {
     if (!range) {
       setStart("")
       setEnd("")
@@ -210,7 +212,7 @@ export function DateRangePicker({
     })?.label
   }, [start, end])
 
-  const apply = () => {
+  const handleApply = () => {
     if (!allowAll && !start && !end) return
     const a = start || end
     const b = end || start
@@ -223,48 +225,151 @@ export function DateRangePicker({
     ? `${formatDateValue(from || to)} – ${formatDateValue(to || from)}`
     : "전체 기간"
 
+  const renderTrigger = () => (
+    <div
+      className={cn(
+        "flex h-11 items-center rounded-[10px] border border-slate-200 bg-white transition-colors focus-within:border-blue-600 data-[open=true]:border-blue-600",
+        className,
+      )}
+      data-open={open}
+    >
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          className="flex h-full flex-1 items-center gap-2.5 rounded-[10px] pr-2 pl-3.5 text-sm outline-none"
+        >
+          <CalendarDays
+            className={cn(
+              "size-4 shrink-0",
+              hasValue ? "text-blue-600" : "text-slate-500",
+            )}
+            aria-hidden
+          />
+          <span
+            className={cn(
+              "whitespace-nowrap tabular-nums",
+              "font-medium text-slate-900",
+            )}
+          >
+            {label}
+          </span>
+        </button>
+      </PopoverPrimitive.Trigger>
+      {hasValue && allowAll && (
+        <button
+          type="button"
+          onClick={() => onChange("", "")}
+          aria-label="기간 초기화"
+          className="mr-2 grid size-6 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+
+  const renderPresets = () => (
+    <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 p-3 md:w-36 md:flex-col md:gap-0.5 md:overflow-visible md:border-r md:border-b-0">
+      {PRESETS.filter((preset) => allowAll || preset.range()).map((preset) => (
+        <button
+          key={preset.label}
+          type="button"
+          onClick={() => handlePreset(preset.range())}
+          className={cn(
+            "shrink-0 rounded-lg px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap text-slate-600 hover:bg-slate-50",
+            activePreset === preset.label &&
+              "bg-blue-50 font-semibold text-blue-600 hover:bg-blue-50",
+          )}
+        >
+          {preset.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const renderMonthNav = () => (
+    <div className="mb-2 flex items-center justify-between">
+      <button
+        type="button"
+        onClick={() => setMonth((m) => addMonths(m, -1))}
+        aria-label="이전 달"
+        className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
+      >
+        <ChevronLeft className="size-4" />
+      </button>
+      <div className="flex flex-1 justify-around text-sm font-bold">
+        <span>
+          {month.getFullYear()}년 {month.getMonth() + 1}월
+        </span>
+        <span className="hidden md:inline">
+          {addMonths(month, 1).getFullYear()}년{" "}
+          {addMonths(month, 1).getMonth() + 1}월
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => setMonth((m) => addMonths(m, 1))}
+        aria-label="다음 달"
+        className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
+      >
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  )
+
+  const renderMonths = () => (
+    <div className="flex gap-6">
+      <MonthGrid
+        month={month}
+        start={start}
+        end={end}
+        hover={hover}
+        onPick={handlePick}
+        onHover={setHover}
+      />
+      <div className="hidden md:block">
+        <MonthGrid
+          month={addMonths(month, 1)}
+          start={start}
+          end={end}
+          hover={hover}
+          onPick={handlePick}
+          onHover={setHover}
+        />
+      </div>
+    </div>
+  )
+
+  const renderFooter = () => (
+    <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+      <span className="text-[13px] text-slate-500 tabular-nums">
+        {start
+          ? `${formatDateValue(start)} – ${end ? formatDateValue(end) : "종료일 선택"}`
+          : "시작일을 선택하세요"}
+      </span>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="h-9 rounded-[10px] border border-slate-200 px-3.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-50"
+        >
+          취소
+        </button>
+        <button
+          type="button"
+          onClick={handleApply}
+          disabled={!allowAll && !start && !end}
+          className="h-9 rounded-[10px] bg-blue-600 px-4 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+        >
+          적용
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange}>
-      <div
-        className={cn(
-          "flex h-11 items-center rounded-[10px] border border-slate-200 bg-white transition-colors focus-within:border-blue-600 data-[open=true]:border-blue-600",
-          className,
-        )}
-        data-open={open}
-      >
-        <PopoverPrimitive.Trigger asChild>
-          <button
-            type="button"
-            className="flex h-full flex-1 items-center gap-2.5 rounded-[10px] pr-2 pl-3.5 text-sm outline-none"
-          >
-            <CalendarDays
-              className={cn(
-                "size-4 shrink-0",
-                hasValue ? "text-blue-600" : "text-slate-500",
-              )}
-              aria-hidden
-            />
-            <span
-              className={cn(
-                "whitespace-nowrap tabular-nums",
-                "font-medium text-slate-900",
-              )}
-            >
-              {label}
-            </span>
-          </button>
-        </PopoverPrimitive.Trigger>
-        {hasValue && allowAll && (
-          <button
-            type="button"
-            onClick={() => onChange("", "")}
-            aria-label="기간 초기화"
-            className="mr-2 grid size-6 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
-      </div>
+      {renderTrigger()}
 
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
@@ -274,96 +379,15 @@ export function DateRangePicker({
           className="z-50 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-0 shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0"
         >
           <div className="flex flex-col md:flex-row">
-            <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 p-3 md:w-36 md:flex-col md:gap-0.5 md:overflow-visible md:border-r md:border-b-0">
-              {PRESETS.filter((preset) => allowAll || preset.range()).map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => applyPreset(preset.range())}
-                  className={cn(
-                    "shrink-0 rounded-lg px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap text-slate-600 hover:bg-slate-50",
-                    activePreset === preset.label &&
-                      "bg-blue-50 font-semibold text-blue-600 hover:bg-blue-50",
-                  )}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
+            {renderPresets()}
 
             <div className="p-4" onMouseLeave={() => setHover("")}>
-              <div className="mb-2 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setMonth((m) => addMonths(m, -1))}
-                  aria-label="이전 달"
-                  className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <div className="flex flex-1 justify-around text-sm font-bold">
-                  <span>
-                    {month.getFullYear()}년 {month.getMonth() + 1}월
-                  </span>
-                  <span className="hidden md:inline">
-                    {addMonths(month, 1).getFullYear()}년{" "}
-                    {addMonths(month, 1).getMonth() + 1}월
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMonth((m) => addMonths(m, 1))}
-                  aria-label="다음 달"
-                  className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-              <div className="flex gap-6">
-                <MonthGrid
-                  month={month}
-                  start={start}
-                  end={end}
-                  hover={hover}
-                  onPick={pick}
-                  onHover={setHover}
-                />
-                <div className="hidden md:block">
-                  <MonthGrid
-                    month={addMonths(month, 1)}
-                    start={start}
-                    end={end}
-                    hover={hover}
-                    onPick={pick}
-                    onHover={setHover}
-                  />
-                </div>
-              </div>
+              {renderMonthNav()}
 
-              <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                <span className="text-[13px] text-slate-500 tabular-nums">
-                  {start
-                    ? `${formatDateValue(start)} – ${end ? formatDateValue(end) : "종료일 선택"}`
-                    : "시작일을 선택하세요"}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    className="h-9 rounded-[10px] border border-slate-200 px-3.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    취소
-                  </button>
-                  <button
-                    type="button"
-                    onClick={apply}
-                    disabled={!allowAll && !start && !end}
-                    className="h-9 rounded-[10px] bg-blue-600 px-4 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
-                  >
-                    적용
-                  </button>
-                </div>
-              </div>
+              {renderMonths()}
+
+              {renderFooter()}
+
             </div>
           </div>
         </PopoverPrimitive.Content>
