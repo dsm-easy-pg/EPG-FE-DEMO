@@ -5,6 +5,7 @@ import QRCode from "react-qr-code"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Dialog,
   DialogContent,
@@ -175,22 +176,42 @@ export default function ApiKeys() {
       <div className="grid items-start gap-6">
         <Card className="gap-0 rounded-2xl py-2 shadow-none ring-slate-200">
           <div>
-            {loading ? (
-              <div className="px-6 py-12 text-center text-sm text-slate-400">
-                API 키를 불러오는 중…
-              </div>
-            ) : keys.length > 0 ? (
+            {loading || keys.length > 0 ? (
               <Table className="min-w-[560px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className={`pl-5 ${headClass}`}>이름</TableHead>
-                    <TableHead className={`px-4 ${headClass}`}>ID</TableHead>
-                    <TableHead className={`px-4 ${headClass}`}>만료일</TableHead>
-                    <TableHead className={`px-4 ${headClass}`}>상태</TableHead>
+                    <TableHead className={`w-[17%] pl-5 ${headClass}`}>이름</TableHead>
+                    <TableHead className={`w-[16%] px-4 ${headClass}`}>ID</TableHead>
+                    <TableHead className={`w-[36%] px-4 ${headClass}`}>만료일</TableHead>
+                    <TableHead className={`w-[24%] px-4 ${headClass}`}>상태</TableHead>
                     <TableHead className={`w-16 pr-5 text-right ${headClass}`}>삭제</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {loading &&
+                    [0, 1, 2].map((row) => (
+                      <TableRow key={row}>
+                        <TableCell className="py-4 pl-5">
+                          <Skeleton className="h-5 w-24" />
+                        </TableCell>
+                        <TableCell className="px-4 py-4">
+                          <Skeleton className="h-5 w-8" />
+                        </TableCell>
+                        <TableCell className="px-4 py-4">
+                          <Skeleton className="h-5 w-20" />
+                        </TableCell>
+                        <TableCell className="px-4 py-4">
+                          <Skeleton className="h-5 w-10 rounded-[10px]" />
+                        </TableCell>
+                        <TableCell className="py-4 pr-4 text-right">
+                          <Button variant="ghost" size="icon-sm" asChild>
+                            <span>
+                              <Skeleton className="size-4" />
+                            </span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   {keys.map((key) => {
                     const expired = isExpired(key)
                     return (
@@ -248,7 +269,7 @@ export default function ApiKeys() {
               </div>
             )}
             <p className="border-t border-slate-100 px-5 pt-3 pb-2 text-xs leading-relaxed text-slate-400">
-              총 {keys.length}개 · API 키 원문은 발급 시에만 확인할 수 있습니다.
+              {loading ? "" : `총 ${keys.length}개 · `}API 키 원문은 발급 시에만 확인할 수 있습니다.
               유출된 키는 삭제 후 다시 발급하세요.
             </p>
           </div>

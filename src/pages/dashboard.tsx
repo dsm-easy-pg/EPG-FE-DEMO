@@ -20,6 +20,7 @@ import {
 } from "recharts"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { DepositTable } from "@/components/deposit-table"
+import { Skeleton, TableSkeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -280,12 +281,12 @@ export default function Dashboard() {
               <CircleDollarSign className="size-[17px]" />
             </span>
             <span className="rounded-lg bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">
-              {state.loading ? "—" : `기간 ${won(periodAmount)}`}
+              {state.loading ? <Skeleton className="my-0.5 h-3 w-16 bg-white/30" /> : `기간 ${won(periodAmount)}`}
             </span>
           </div>
           <div className="mb-1 text-[13px] text-white/80">총 입금액</div>
           <div className="text-2xl font-bold tabular-nums">
-            {state.loading ? "—" : won(state.totalAmount)}
+            {state.loading ? <Skeleton className="my-1 h-6 w-32 bg-white/30" /> : won(state.totalAmount)}
           </div>
         </Card>
 
@@ -295,14 +296,12 @@ export default function Dashboard() {
               <Rows3 className="size-[17px]" />
             </span>
             <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600 tabular-nums">
-              {state.loading ? "—" : `기간 ${periodCount.toLocaleString("ko-KR")}건`}
+              {state.loading ? <Skeleton className="my-0.5 h-3 w-12" /> : `기간 ${periodCount.toLocaleString("ko-KR")}건`}
             </span>
           </div>
           <div className="mb-1 text-[13px] text-slate-500">입금 건수</div>
           <div className="text-2xl font-bold tabular-nums">
-            {state.loading
-              ? "—"
-              : `${state.totalCount.toLocaleString("ko-KR")}건`}
+            {state.loading ? <Skeleton className="my-1 h-6 w-20" /> : `${state.totalCount.toLocaleString("ko-KR")}건`}
           </div>
         </Card>
 
@@ -312,14 +311,12 @@ export default function Dashboard() {
               <Clock className="size-[17px]" />
             </span>
             <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 tabular-nums">
-              {state.loading
-                ? "—"
-                : `${state.pendingCount.toLocaleString("ko-KR")}건`}
+              {state.loading ? <Skeleton className="my-0.5 h-3 w-8" /> : `${state.pendingCount.toLocaleString("ko-KR")}건`}
             </span>
           </div>
           <div className="mb-1 text-[13px] text-slate-500">확인 대기</div>
           <div className="text-2xl font-bold tabular-nums">
-            {state.loading ? "—" : won(state.pendingAmount)}
+            {state.loading ? <Skeleton className="my-1 h-6 w-28" /> : won(state.pendingAmount)}
           </div>
         </Card>
 
@@ -331,7 +328,7 @@ export default function Dashboard() {
           </div>
           <div className="mb-1 text-[13px] text-slate-500">평균 입금액</div>
           <div className="text-2xl font-bold tabular-nums">
-            {state.loading ? "—" : won(average)}
+            {state.loading ? <Skeleton className="my-1 h-6 w-28" /> : won(average)}
           </div>
         </Card>
       </div>
@@ -351,54 +348,58 @@ export default function Dashboard() {
               </span>
             </div>
           </div>
-          <ChartContainer config={barConfig} className="aspect-auto h-48 w-full">
-            <BarChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#f1f5f9" />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                tick={axisTick}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={44}
-                tick={axisTick}
-                tickFormatter={formatAxis}
-              />
-              <ChartTooltip
-                cursor={{ fill: "#f8fafc" }}
-                content={
-                  <ChartTooltipContent
-                    formatter={(value, name) => (
-                      <span className="flex w-full justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          {name === "confirmed" ? "확인" : "대기"}
+          {state.loading ? (
+            <Skeleton className="h-48 w-full rounded-xl" />
+          ) : (
+            <ChartContainer config={barConfig} className="aspect-auto h-48 w-full">
+              <BarChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                <XAxis
+                  dataKey="date"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  tick={axisTick}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={44}
+                  tick={axisTick}
+                  tickFormatter={formatAxis}
+                />
+                <ChartTooltip
+                  cursor={{ fill: "#f8fafc" }}
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value, name) => (
+                        <span className="flex w-full justify-between gap-4">
+                          <span className="text-muted-foreground">
+                            {name === "confirmed" ? "확인" : "대기"}
+                          </span>
+                          <span className="font-medium tabular-nums">
+                            {won(Number(value))}
+                          </span>
                         </span>
-                        <span className="font-medium tabular-nums">
-                          {won(Number(value))}
-                        </span>
-                      </span>
-                    )}
-                  />
-                }
-              />
-              <Bar
-                dataKey="confirmed"
-                fill="var(--color-confirmed)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={22}
-              />
-              <Bar
-                dataKey="pending"
-                fill="var(--color-pending)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={22}
-              />
-            </BarChart>
-          </ChartContainer>
+                      )}
+                    />
+                  }
+                />
+                <Bar
+                  dataKey="confirmed"
+                  fill="var(--color-confirmed)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={22}
+                />
+                <Bar
+                  dataKey="pending"
+                  fill="var(--color-pending)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={22}
+                />
+              </BarChart>
+            </ChartContainer>
+          )}
         </Card>
 
         <Card className={cardClass}>
@@ -415,55 +416,59 @@ export default function Dashboard() {
               </span>
             </div>
           </div>
-          <ChartContainer config={lineConfig} className="aspect-auto h-48 w-full">
-            <LineChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#f1f5f9" />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                tick={axisTick}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={44}
-                tick={axisTick}
-                tickFormatter={formatAxis}
-              />
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    formatter={(value, name) => (
-                      <span className="flex w-full justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          {name === "cumulative" ? "누적" : "당일"}
+          {state.loading ? (
+            <Skeleton className="h-48 w-full rounded-xl" />
+          ) : (
+            <ChartContainer config={lineConfig} className="aspect-auto h-48 w-full">
+              <LineChart data={state.daily} margin={{ top: 8, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                <XAxis
+                  dataKey="date"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  tick={axisTick}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={44}
+                  tick={axisTick}
+                  tickFormatter={formatAxis}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value, name) => (
+                        <span className="flex w-full justify-between gap-4">
+                          <span className="text-muted-foreground">
+                            {name === "cumulative" ? "누적" : "당일"}
+                          </span>
+                          <span className="font-medium tabular-nums">
+                            {won(Number(value))}
+                          </span>
                         </span>
-                        <span className="font-medium tabular-nums">
-                          {won(Number(value))}
-                        </span>
-                      </span>
-                    )}
-                  />
-                }
-              />
-              <Line
-                type="monotone"
-                dataKey="cumulative"
-                stroke="var(--color-cumulative)"
-                strokeWidth={2.5}
-                dot={false}
-              />
-              <Line
-                type="monotone"
-                dataKey="total"
-                stroke="var(--color-total)"
-                strokeWidth={2.5}
-                dot={false}
-              />
-            </LineChart>
-          </ChartContainer>
+                      )}
+                    />
+                  }
+                />
+                <Line
+                  type="monotone"
+                  dataKey="cumulative"
+                  stroke="var(--color-cumulative)"
+                  strokeWidth={2.5}
+                  dot={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="total"
+                  stroke="var(--color-total)"
+                  strokeWidth={2.5}
+                  dot={false}
+                />
+              </LineChart>
+            </ChartContainer>
+          )}
         </Card>
       </div>
 
@@ -484,9 +489,7 @@ export default function Dashboard() {
           </div>
         </div>
         {state.loading && state.recent.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-            입금 내역을 불러오는 중…
-          </div>
+          <TableSkeleton />
         ) : (
           <DepositTable deposits={recentRows} time="relative" />
         )}

@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { DepositTable } from "@/components/deposit-table"
+import { Skeleton, TableSkeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -196,6 +197,8 @@ export default function Transactions() {
       ? "0건"
       : `${(rangeStart + 1).toLocaleString("ko-KR")}-${(rangeStart + state.items.length).toLocaleString("ko-KR")}건`
 
+  const pendingValue = state.error ? "—" : <Skeleton className="my-1 h-6 w-28" />
+
   const exportAllCsv = async () => {
     if (exporting || state.totalElements === 0) return
     setExporting(true)
@@ -320,7 +323,7 @@ export default function Transactions() {
         {[
           {
             label: "조회된 거래 금액",
-            value: summary ? won(summary.amount) : "—",
+            value: summary ? won(summary.amount) : pendingValue,
             icon: CircleDollarSign,
             tone: "bg-blue-50 text-blue-600",
           },
@@ -328,7 +331,7 @@ export default function Transactions() {
             label: "확인 완료",
             value: summary
               ? `${summary.checkedCount.toLocaleString("ko-KR")}건`
-              : "—",
+              : pendingValue,
             icon: Check,
             tone: "bg-emerald-50 text-emerald-600",
           },
@@ -336,7 +339,7 @@ export default function Transactions() {
             label: "확인 대기",
             value: summary
               ? `${summary.pendingCount.toLocaleString("ko-KR")}건`
-              : "—",
+              : pendingValue,
             icon: Clock,
             tone: "bg-amber-50 text-amber-700",
           },
@@ -413,9 +416,7 @@ export default function Transactions() {
         </div>
 
         {state.loading && state.items.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-            입금 내역을 불러오는 중…
-          </div>
+          <TableSkeleton rows={8} columns={5} />
         ) : (
           <DepositTable deposits={displayRows} showId />
         )}
