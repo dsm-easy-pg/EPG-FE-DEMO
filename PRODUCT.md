@@ -36,7 +36,7 @@ Android 앱 설치 → 알림 접근 권한 허용 → 대시보드에서 API �
 
 ## Evidence on Hand
 
-`README.md`, `src/pages/docs.tsx`의 실제 엔드포인트와 요청 예시, `src/lib/links.ts`의 실제 API/Android 링크. 가짜 통계, 고객 로고, 추천사는 사용하지 않는다.
+`README.md`, `src/features/docs/docs-page.tsx`의 실제 엔드포인트와 요청 예시, `src/lib/links.ts`의 실제 API/Android 링크. 가짜 통계, 고객 로고, 추천사는 사용하지 않는다.
 
 ## Product Principles
 

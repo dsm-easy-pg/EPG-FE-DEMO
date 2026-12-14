@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { UNAUTHORIZED_EVENT, errorMessage } from "@/lib/api"
-import { getCurrentUser, logout, withdraw } from "@/lib/auth"
+import { getCurrentUser, logout, withdraw } from "@/features/auth/api"
 import { ANDROID_RELEASE_URL } from "@/lib/links"
 
 const NAV_ITEMS = [

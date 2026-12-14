@@ -52,7 +52,7 @@ import {
   type ApiKey,
   type CreatedApiKey,
   type ExpDay,
-} from "@/lib/api-keys"
+} from "@/features/api-keys/api"
 import { formatDateValue } from "@/lib/format"
 import { ANDROID_RELEASE_URL, ANDROID_RELEASE_VERSION } from "@/lib/links"
 

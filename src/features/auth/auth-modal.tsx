@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { login, signup } from "@/lib/auth"
+import { login, signup } from "@/features/auth/api"
 
 export type AuthMode = "login" | "signup"
 

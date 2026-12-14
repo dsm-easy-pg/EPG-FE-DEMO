@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { Check, Download } from "lucide-react"
-import { AuthModal, type AuthMode } from "@/components/auth-modal"
+import { AuthModal, type AuthMode } from "@/features/auth/auth-modal"
 import { Brand } from "@/components/brand"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
