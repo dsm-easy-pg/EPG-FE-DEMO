@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom"
 import { Brand } from "@/components/brand"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { getCurrentUser } from "@/features/auth/api"
 import { cn } from "cn"
 
 interface SiteHeaderProps {
@@ -18,6 +20,20 @@ export function SiteHeader({
   onSignup,
 }: SiteHeaderProps) {
   const isDocs = variant === "docs"
+  const user = getCurrentUser()
+
+  const renderAccount = (username: string) => (
+    <Button variant="outline" className="gap-2 pl-1.5" asChild>
+      <Link to="/app" aria-label={`${username} 계정으로 대시보드 이동`}>
+        <Avatar className="size-7">
+          <AvatarFallback className="text-[11px] font-semibold">
+            {username.slice(0, 2).toLowerCase()}
+          </AvatarFallback>
+        </Avatar>
+        <span className="max-w-32 truncate">{username}</span>
+      </Link>
+    </Button>
+  )
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
@@ -73,7 +89,10 @@ export function SiteHeader({
               <Button asChild>
                 <Link to="/app/keys">키 발급</Link>
               </Button>
+              {user && renderAccount(user.username)}
             </>
+          ) : user ? (
+            renderAccount(user.username)
           ) : (
             <>
               <Button

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Check, Download } from "lucide-react"
+import { getCurrentUser } from "@/features/auth/api"
 import { AuthModal, type AuthMode } from "@/features/auth/auth-modal"
 import { Brand } from "@/components/brand"
 import { SiteHeader } from "@/components/site-header"
@@ -72,6 +73,13 @@ function ApiPreview() {
 export default function Landing() {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+  const user = getCurrentUser()
+
+  const handleStart = () => {
+    if (user) navigate("/app")
+    else setAuthMode("signup")
+  }
 
   useEffect(() => {
     const root = rootRef.current
@@ -103,7 +111,7 @@ export default function Landing() {
     <div ref={rootRef} className="min-h-svh bg-background">
       <SiteHeader
         onLogin={() => setAuthMode("login")}
-        onSignup={() => setAuthMode("signup")}
+        onSignup={handleStart}
       />
 
       <main>
@@ -121,8 +129,8 @@ export default function Landing() {
                 API로 알려줍니다. PG 계약 없이, 수수료 없이 시작하세요.
               </p>
               <div className="mt-8 flex animate-rise rise-3 flex-col items-center justify-center gap-2 sm:flex-row">
-                <Button size="lg" onClick={() => setAuthMode("signup")}>
-                  무료로 시작하기
+                <Button size="lg" onClick={handleStart}>
+                  {user ? "대시보드로 가기" : "무료로 시작하기"}
                 </Button>
                 <Button size="lg" variant="outline" asChild>
                   <Link to="/docs">API 문서 보기</Link>
@@ -204,8 +212,8 @@ export default function Landing() {
                 <Button asChild>
                   <Link to="/docs">API 문서</Link>
                 </Button>
-                <Button variant="outline" onClick={() => setAuthMode("signup")}>
-                  지금 시작하기
+                <Button variant="outline" onClick={handleStart}>
+                  {user ? "대시보드로 가기" : "지금 시작하기"}
                 </Button>
               </div>
             </div>
@@ -263,9 +271,9 @@ export default function Landing() {
             <Button
               size="lg"
               className="bg-white text-foreground hover:bg-white/90"
-              onClick={() => setAuthMode("signup")}
+              onClick={handleStart}
             >
-              무료로 시작하기
+              {user ? "대시보드로 가기" : "무료로 시작하기"}
             </Button>
             <Button
               size="lg"
