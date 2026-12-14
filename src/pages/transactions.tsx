@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Download, TriangleAlert } from "lucide-react"
+import {
+  Check,
+  CircleDollarSign,
+  Clock,
+  Download,
+  TriangleAlert,
+} from "lucide-react"
 import { toast } from "sonner"
+import { DateRangePicker } from "@/components/date-range-picker"
 import { DepositTable } from "@/components/deposit-table"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -23,9 +23,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { errorMessage } from "@/lib/api"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, won } from "@/lib/format"
 import {
   getRemittanceCached,
+  getRemittanceMetric,
   listRemittances,
   normalizeDateRange,
   parseDateTime,
@@ -44,7 +45,17 @@ interface TransactionsState {
   totalPages: number
   totalElements: number
   page: number
+  size: number
 }
+
+interface Summary {
+  amount: number
+  checkedCount: number
+  pendingCount: number
+}
+
+const fieldClass = "h-11 rounded-[10px] border-slate-200 bg-white text-sm"
+const labelClass = "text-xs font-semibold text-slate-500"
 
 function exportCsv(rows: RemittanceRow[]) {
   const header = ["거래 ID", "입금자명", "금액", "상태", "입금 시각"]
@@ -100,7 +111,9 @@ export default function Transactions() {
     totalPages: 0,
     totalElements: 0,
     page: 0,
+    size: 0,
   })
+  const [summary, setSummary] = useState<Summary | null>(null)
   const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
@@ -127,6 +140,7 @@ export default function Transactions() {
           totalPages,
           totalElements: result.totalElements,
           page: safePage,
+          size: result.size,
         })
       } catch (error) {
         if (cancelled) return
@@ -147,8 +161,40 @@ export default function Transactions() {
     }
   }, [filters, pageParam])
 
+  useEffect(() => {
+    let cancelled = false
+    const loadSummary = async () => {
+      try {
+        const [all, checked, pending] = await Promise.all([
+          getRemittanceMetric(filters),
+          getRemittanceMetric({ ...filters, isChecked: true }),
+          getRemittanceMetric({ ...filters, isChecked: false }),
+        ])
+        if (cancelled) return
+        setSummary({
+          amount: all.totalAmount,
+          checkedCount: checked.totalCount,
+          pendingCount: pending.totalCount,
+        })
+      } catch {
+        if (!cancelled) setSummary(null)
+      }
+    }
+    loadSummary()
+    const interval = window.setInterval(loadSummary, 15000)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+  }, [filters])
+
   const { rows } = useRemittanceRows(state.items)
   const displayRows = useMemo(() => sortByLatest([...rows].reverse()), [rows])
+  const rangeStart = state.page * state.size
+  const rangeText =
+    state.items.length === 0
+      ? "0건"
+      : `${(rangeStart + 1).toLocaleString("ko-KR")}-${(rangeStart + state.items.length).toLocaleString("ko-KR")}건`
 
   const exportAllCsv = async () => {
     if (exporting || state.totalElements === 0) return
@@ -156,7 +202,7 @@ export default function Transactions() {
     try {
       const firstPage = await listRemittances(filters, 0)
       if (firstPage.totalPages === 0) {
-        toast("내려받을 내역이 없습니다")
+        toast("내보낼 내역이 없습니다")
         return
       }
 
@@ -178,7 +224,7 @@ export default function Transactions() {
       )
 
       exportCsv(sortByLatest([...rowsWithTime].reverse()))
-      toast.success(`CSV 파일을 내려받았습니다 (${rowsWithTime.length}건)`)
+      toast.success(`CSV 파일을 내보냈습니다 (${rowsWithTime.length}건)`)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -194,6 +240,24 @@ export default function Transactions() {
           next.set(key, value)
         } else {
           next.delete(key)
+        }
+        next.delete("page")
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const setDateRange = (nextFrom: string, nextTo: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [key, value] of [
+          ["from", nextFrom],
+          ["to", nextTo],
+        ]) {
+          if (value) next.set(key, value)
+          else next.delete(key)
         }
         next.delete("page")
         return next
@@ -227,12 +291,21 @@ export default function Transactions() {
     Boolean(minAmountParam) ||
     checkedParam !== "all"
 
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.045em] md:text-[34px]">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="font-heading text-xl font-bold whitespace-nowrap">
           입금 내역
         </h1>
+        <Button
+          onClick={exportAllCsv}
+          disabled={exporting || state.totalElements === 0}
+          className="ml-auto h-10 rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700"
+        >
+          <Download className="size-4" />
+          {exporting ? "내보내는 중…" : "CSV 내보내기"}
+        </Button>
       </div>
 
       {state.error && (
@@ -243,134 +316,138 @@ export default function Transactions() {
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>거래 내역</CardTitle>
-          <CardDescription>
-            총 {state.totalElements.toLocaleString("ko-KR")}건
-          </CardDescription>
-          <CardAction>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[
+          {
+            label: "조회된 거래 금액",
+            value: summary ? won(summary.amount) : "—",
+            icon: CircleDollarSign,
+            tone: "bg-blue-50 text-blue-600",
+          },
+          {
+            label: "확인 완료",
+            value: summary
+              ? `${summary.checkedCount.toLocaleString("ko-KR")}건`
+              : "—",
+            icon: Check,
+            tone: "bg-emerald-50 text-emerald-600",
+          },
+          {
+            label: "확인 대기",
+            value: summary
+              ? `${summary.pendingCount.toLocaleString("ko-KR")}건`
+              : "—",
+            icon: Clock,
+            tone: "bg-amber-50 text-amber-700",
+          },
+        ].map((item) => (
+          <Card
+            key={item.label}
+            className="gap-0 rounded-2xl px-5 py-5 shadow-none ring-slate-200 transition-shadow hover:shadow-lg"
+          >
+            <span
+              className={`mb-4 grid size-9 place-items-center rounded-[10px] ${item.tone}`}
+            >
+              <item.icon className="size-[17px]" />
+            </span>
+            <div className="mb-1 text-[13px] text-slate-500">{item.label}</div>
+            <div className="text-[22px] font-bold tabular-nums">
+              {item.value}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="gap-0 rounded-2xl py-5 shadow-none ring-slate-200">
+        <div className="mb-5 flex flex-wrap items-end gap-3.5 border-b border-slate-100 px-5 pb-5">
+          <div className="space-y-1.5">
+            <Label className={labelClass}>기간</Label>
+            <DateRangePicker
+              from={from}
+              to={to}
+              onChange={(nextFrom, nextTo) => setDateRange(nextFrom, nextTo)}
+              className="w-[270px]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="minAmount" className={labelClass}>
+              최소 금액
+            </Label>
+            <Input
+              id="minAmount"
+              type="number"
+              min={1}
+              step={1000}
+              inputMode="numeric"
+              placeholder="0"
+              value={minAmountParam}
+              onChange={(event) => setFilter("minAmount", event.target.value)}
+              className={`${fieldClass} w-36`}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className={labelClass}>확인 상태</Label>
+            <Select
+              value={checkedParam}
+              onValueChange={(value) => setFilter("checked", value)}
+            >
+              <SelectTrigger className={`${fieldClass} w-36`}>
+                <SelectValue placeholder="전체" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">전체</SelectItem>
+                <SelectItem value="checked">확인</SelectItem>
+                <SelectItem value="unchecked">대기</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {hasFilters && (
             <Button
               variant="outline"
-              size="sm"
-              onClick={exportAllCsv}
-              disabled={exporting || state.totalElements === 0}
+              onClick={clearFilters}
+              className="h-11 rounded-[10px] border-slate-200 px-4 text-[13px] font-semibold text-slate-600"
             >
-              <Download className="size-3.5" />
-              {exporting ? "내려받는 중" : "CSV로 내려받기"}
+              필터 초기화
             </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-5 px-0">
-          <div className="mx-6 flex flex-wrap items-end gap-3 rounded-2xl bg-background p-4 ring-1 ring-border/60">
-            <div className="space-y-1.5">
-              <Label htmlFor="from" className="text-xs text-muted-foreground">
-                시작일
-              </Label>
-              <Input
-                id="from"
-                type="date"
-                value={from}
-                onChange={(event) => setFilter("from", event.target.value)}
-                className="w-40"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="to" className="text-xs text-muted-foreground">
-                종료일
-              </Label>
-              <Input
-                id="to"
-                type="date"
-                value={to}
-                onChange={(event) => setFilter("to", event.target.value)}
-                className="w-40"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="minAmount"
-                className="text-xs text-muted-foreground"
-              >
-                최소 금액
-              </Label>
-              <Input
-                id="minAmount"
-                type="number"
-                min={1}
-                step={1000}
-                inputMode="numeric"
-                placeholder="0"
-                value={minAmountParam}
-                onChange={(event) =>
-                  setFilter("minAmount", event.target.value)
-                }
-                className="w-32"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">
-                확인 상태
-              </Label>
-              <Select
-                value={checkedParam}
-                onValueChange={(value) => setFilter("checked", value)}
-              >
-                <SelectTrigger className="w-36">
-                  <SelectValue placeholder="전체" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">전체</SelectItem>
-                  <SelectItem value="checked">확인</SelectItem>
-                  <SelectItem value="unchecked">대기</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                필터 초기화
-              </Button>
-            )}
-          </div>
-
-          {state.loading && state.items.length === 0 ? (
-            <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-              입금 내역을 불러오는 중입니다.
-            </div>
-          ) : (
-            <DepositTable deposits={displayRows} showId />
           )}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-6">
-            <p className="text-xs text-muted-foreground">
-              {state.totalPages === 0
-                ? "0 / 0"
-                : `${state.page + 1} / ${state.totalPages}`}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage(state.page - 1)}
-                disabled={state.loading || state.page <= 0}
-              >
-                이전
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage(state.page + 1)}
-                disabled={
-                  state.loading ||
-                  state.totalPages === 0 ||
-                  state.page >= state.totalPages - 1
-                }
-              >
-                다음
-              </Button>
-            </div>
+        {state.loading && state.items.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+            입금 내역을 불러오는 중…
           </div>
-        </CardContent>
+        ) : (
+          <DepositTable deposits={displayRows} showId />
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 px-5">
+          <p className="text-[13px] text-slate-400">
+            총 {state.totalElements.toLocaleString("ko-KR")}건 중 {rangeText}
+            {state.totalPages > 1 && ` · ${state.page + 1} / ${state.totalPages} 페이지`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setPage(state.page - 1)}
+              disabled={state.loading || state.page <= 0}
+              className="rounded-[10px] border-slate-200 text-[13px] font-semibold"
+            >
+              이전
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setPage(state.page + 1)}
+              disabled={
+                state.loading ||
+                state.totalPages === 0 ||
+                state.page >= state.totalPages - 1
+              }
+              className="rounded-[10px] border-slate-200 text-[13px] font-semibold"
+            >
+              다음
+            </Button>
+          </div>
+        </div>
       </Card>
     </div>
   )
