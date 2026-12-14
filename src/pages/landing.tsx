@@ -132,7 +132,7 @@ export default function Landing() {
             <div className="relative mx-auto mt-14 max-w-[1040px] animate-rise rise-4 md:mt-20">
               <div className="surface-shadow overflow-hidden rounded-[24px] bg-card ring-1 ring-border/80">
                 <img
-                  src="/dashboard-preview.gif"
+                  src="/dashboard-preview.png"
                   alt="EASY-PG 대시보드의 입금 현황 화면"
                   className="block w-full"
                 />
