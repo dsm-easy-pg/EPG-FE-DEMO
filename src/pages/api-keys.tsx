@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { BookOpen, Copy, Plus, Trash2, TriangleAlert } from "lucide-react"
+import { ArrowRight, Copy, Trash2, TriangleAlert } from "lucide-react"
 import QRCode from "react-qr-code"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -59,10 +53,15 @@ import {
   type ExpDay,
 } from "@/lib/api-keys"
 import { formatDateValue } from "@/lib/format"
-import {
-  ANDROID_RELEASE_URL,
-  ANDROID_RELEASE_VERSION,
-} from "@/lib/links"
+import { ANDROID_RELEASE_URL, ANDROID_RELEASE_VERSION } from "@/lib/links"
+
+const fieldClass = "h-11 rounded-[10px] border-slate-200 bg-white text-sm"
+const labelClass = "text-xs font-semibold text-slate-500"
+const primaryClass =
+  "h-10 rounded-[10px] bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700"
+const outlineClass =
+  "h-10 rounded-[10px] border-slate-200 px-4 font-semibold text-slate-700"
+const headClass = "text-xs font-semibold text-slate-500"
 
 export default function ApiKeys() {
   const [keys, setKeys] = useState<ApiKey[]>([])
@@ -145,25 +144,24 @@ export default function ApiKeys() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.045em] md:text-[34px]">
-            API 키
-          </h1>
+          <h1 className="font-heading text-xl font-bold">API 키 관리</h1>
+          <Link
+            to="/docs"
+            className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:underline"
+          >
+            API 문서 보기
+            <ArrowRight className="size-3.5" />
+          </Link>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/docs">
-              <BookOpen className="size-4" />
-              API 문서
-            </Link>
-          </Button>
-          <Button onClick={() => setIssueOpen(true)}>
-            <Plus className="size-4" />
-            키 발급
-          </Button>
-        </div>
+        <Button
+          onClick={() => setIssueOpen(true)}
+          className="h-10 rounded-xl bg-blue-600 px-[18px] font-semibold text-white hover:bg-blue-700"
+        >
+          키 발급
+        </Button>
       </div>
 
       {error && (
@@ -175,25 +173,21 @@ export default function ApiKeys() {
       )}
 
       <div className="grid items-start gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>발급한 키</CardTitle>
-            <CardDescription>총 {keys.length}개</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 px-0">
+        <Card className="gap-0 rounded-2xl py-2 shadow-none ring-slate-200">
+          <div>
             {loading ? (
-              <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-                API 키를 불러오는 중입니다.
+              <div className="px-6 py-12 text-center text-sm text-slate-400">
+                API 키를 불러오는 중…
               </div>
             ) : keys.length > 0 ? (
               <Table className="min-w-[560px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-6">이름</TableHead>
-                    <TableHead className="px-4">ID</TableHead>
-                    <TableHead className="px-4">만료일</TableHead>
-                    <TableHead className="px-4">상태</TableHead>
-                    <TableHead className="w-12 pr-6" />
+                    <TableHead className={`pl-5 ${headClass}`}>이름</TableHead>
+                    <TableHead className={`px-4 ${headClass}`}>ID</TableHead>
+                    <TableHead className={`px-4 ${headClass}`}>만료일</TableHead>
+                    <TableHead className={`px-4 ${headClass}`}>상태</TableHead>
+                    <TableHead className={`w-16 pr-5 text-right ${headClass}`}>삭제</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -201,39 +195,46 @@ export default function ApiKeys() {
                     const expired = isExpired(key)
                     return (
                       <TableRow key={key.id}>
-                        <TableCell className="py-3 pl-6 font-medium">
+                        <TableCell
+                          className={
+                            expired
+                              ? "py-4 pl-5 font-semibold text-slate-400"
+                              : "py-4 pl-5 font-semibold"
+                          }
+                        >
                           {key.name}
                         </TableCell>
-                        <TableCell className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                        <TableCell className="px-4 py-4 font-mono text-slate-400">
                           #{key.id}
                         </TableCell>
-                        <TableCell className="px-4 py-3 tabular-nums">
+                        <TableCell
+                          className={
+                            expired
+                              ? "px-4 py-4 tabular-nums text-slate-400"
+                              : "px-4 py-4 tabular-nums text-slate-500"
+                          }
+                        >
                           {formatDateValue(key.expDate)}
                         </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <span className="inline-flex items-center gap-2 text-sm">
-                            <span
-                              className={`size-1.5 rounded-full ${
-                                expired ? "bg-muted-foreground/50" : "bg-success"
-                              }`}
-                            />
-                            <span
-                              className={
-                                expired ? "text-muted-foreground" : "text-foreground"
-                              }
-                            >
-                              {expired ? "만료" : "활성"}
+                        <TableCell className="px-4 py-4">
+                          {expired ? (
+                            <span className="rounded-[10px] bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                              만료
                             </span>
-                          </span>
+                          ) : (
+                            <span className="rounded-[10px] bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-600">
+                              활성
+                            </span>
+                          )}
                         </TableCell>
-                        <TableCell className="py-3 pr-6">
+                        <TableCell className="py-4 pr-4 text-right">
                           <Button
                             variant="ghost"
                             size="icon-sm"
                             onClick={() => setDeleteTarget(key)}
                             aria-label={`${key.name} 키 삭제`}
                           >
-                            <Trash2 className="size-4 text-muted-foreground" />
+                            <Trash2 className="size-4 text-slate-400" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -242,45 +243,50 @@ export default function ApiKeys() {
                 </TableBody>
               </Table>
             ) : (
-              <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-                아직 발급한 키가 없습니다. 키를 발급하고 앱을 연결하세요.
+              <div className="px-6 py-12 text-center text-sm text-slate-400">
+                발급된 API 키가 없습니다.
               </div>
             )}
-            <p className="px-6 text-xs leading-relaxed text-muted-foreground">
-              키 원문은 발급 화면에서만 볼 수 있습니다. 노출된 키는 삭제하고
-              새로 발급하세요.
+            <p className="border-t border-slate-100 px-5 pt-3 pb-2 text-xs leading-relaxed text-slate-400">
+              총 {keys.length}개 · API 키 원문은 발급 시에만 확인할 수 있습니다.
+              유출된 키는 삭제 후 다시 발급하세요.
             </p>
-          </CardContent>
+          </div>
         </Card>
       </div>
 
       <Dialog open={issueOpen} onOpenChange={handleIssueOpenChange}>
-        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md">
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto overscroll-contain rounded-2xl sm:max-w-[400px]">
           {!issued ? (
             <>
               <DialogHeader>
                 <DialogTitle>API 키 발급</DialogTitle>
                 <DialogDescription>
-                  이름과 유효기간을 정해 키를 만듭니다.
+                  이름과 유효기간을 입력해 키를 발급합니다.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="keyName">이름</Label>
+                  <Label htmlFor="keyName" className={labelClass}>
+                    이름
+                  </Label>
                   <Input
                     id="keyName"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="예: 결제 서버"
+                    placeholder="예: 운영 서버"
+                    className={fieldClass}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="validity">유효기간</Label>
+                  <Label htmlFor="validity" className={labelClass}>
+                    유효기간
+                  </Label>
                   <Select
                     value={expDay}
                     onValueChange={(value) => setExpDay(value as ExpDay)}
                   >
-                    <SelectTrigger id="validity" className="w-full">
+                    <SelectTrigger id="validity" className={`${fieldClass} w-full`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -298,12 +304,14 @@ export default function ApiKeys() {
                   variant="outline"
                   onClick={() => handleIssueOpenChange(false)}
                   disabled={issuing}
+                  className={outlineClass}
                 >
                   취소
                 </Button>
                 <Button
                   onClick={handleIssue}
                   disabled={!name.trim() || issuing}
+                  className={primaryClass}
                 >
                   {issuing ? "발급 중…" : "발급"}
                 </Button>
@@ -312,39 +320,38 @@ export default function ApiKeys() {
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>키가 발급되었습니다</DialogTitle>
+                <DialogTitle>발급 완료</DialogTitle>
                 <DialogDescription>
-                  아래 QR 코드를 Android 앱에서 스캔하면 기기가 연결됩니다.
+                  QR 코드를 Android 앱에서 스캔해 기기를 연결하세요.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-2">
-                <div className="flex justify-center">
-                  <div className="rounded-2xl bg-white p-4 ring-1 ring-border/80">
-                    <QRCode value={issued.key} size={168} />
-                  </div>
+              <div className="flex justify-center">
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <QRCode value={issued.key} size={168} />
                 </div>
-                <p className="text-center text-xs text-muted-foreground">
-                  앱이 없다면{" "}
-                  <a
-                    href={ANDROID_RELEASE_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-foreground underline underline-offset-4"
-                  >
-                    EPG-ANDROID {ANDROID_RELEASE_VERSION} 설치
-                  </a>
-                </p>
               </div>
+              <p className="text-center text-xs text-slate-400">
+                앱이 없다면{" "}
+                <a
+                  href={ANDROID_RELEASE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-blue-600 hover:underline"
+                >
+                  EPG-ANDROID {ANDROID_RELEASE_VERSION} 설치
+                </a>
+              </p>
               <div className="space-y-1.5">
-                <Label>API 키</Label>
+                <Label className={labelClass}>API 키</Label>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 break-all rounded-2xl bg-background px-3.5 py-2.5 font-mono text-xs ring-1 ring-border/60">
+                  <code className="flex-1 break-all rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-[13px]">
                     {issued.key}
                   </code>
                   <Button
                     variant="outline"
-                    size="icon-sm"
+                    size="icon"
                     onClick={() => copySecret(issued.key)}
+                    className="rounded-[10px] border-slate-200"
                     aria-label="API 키 복사"
                   >
                     <Copy className="size-4" />
@@ -353,15 +360,19 @@ export default function ApiKeys() {
               </div>
               <Alert>
                 <TriangleAlert />
-                <AlertTitle>키를 지금 복사해 두세요</AlertTitle>
+                <AlertTitle>이 키는 다시 확인할 수 없습니다</AlertTitle>
                 <AlertDescription>
-                  이 화면을 닫으면 다시 볼 수 없습니다. 분실하면 키를 삭제하고
-                  새로 발급해야 합니다.
+                  창을 닫기 전에 안전한 곳에 복사해 두세요. 분실 시 키를 삭제하고
+                  다시 발급해야 합니다.
                 </AlertDescription>
               </Alert>
               <DialogFooter>
-                <Button onClick={() => handleIssueOpenChange(false)}>
-                  확인
+                <Button
+                  variant="outline"
+                  onClick={() => handleIssueOpenChange(false)}
+                  className={`${outlineClass} w-full sm:w-auto`}
+                >
+                  완료
                 </Button>
               </DialogFooter>
             </>
@@ -375,7 +386,7 @@ export default function ApiKeys() {
           if (!open && !deleting) setDeleteTarget(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>API 키를 삭제할까요?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -384,7 +395,7 @@ export default function ApiKeys() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>취소</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting} className={outlineClass}>취소</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={handleDelete}
